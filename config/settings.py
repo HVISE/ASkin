@@ -10,5 +10,6 @@ class Settings:
     TEMPERATURE = float(os.getenv("TEMPERATURE", "0.7"))
     MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1000"))
     HISTORY_LIMIT = 10
+    NOTIFIER = os.getenv("NOTIFIER", "console")
 
 settings = Settings()

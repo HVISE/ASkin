@@ -6,6 +6,6 @@ __pycache__/
 *.py
 .qodo
 memory.json
-.venv
 state.json
-memory.json
+user_profile.json
+profile.json

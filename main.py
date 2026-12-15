@@ -1,60 +1,35 @@
+"""Запуск AIsoul с выбором персонажа и уровнем доступа при первом запуске."""
+
 from core.agent import ASkinAgent
-from core.heartbeat import Heartbeat
+from core.profile import load_profile, save_profile, choose_character
+from core.tui import run_tui
 from senses.reader import read_snapshot
 from soul.initiative import Event, InitiativePolicy
 
 
-def show_message(text: str):
-    """Показывает сообщение, которое агент написал сам, и возвращает приглашение «Вы:»."""
-    print(f"\nASkin: {text}\nВы: ", end="", flush=True)
-
-
 def main():
-    agent = ASkinAgent()
-    heart = Heartbeat(agent, InitiativePolicy(), deliver=show_message, interval=15)
-    heart.start()
+    # Проверка: первый запуск?
+    profile = load_profile()
+    if profile is None:
+        print("\n" + "=" * 50)
+        print("ПЕРВЫЙ ЗАПУСК AIsoul")
+        print("=" * 50)
+        print("Это цифровая энграмма с характером и волей.")
+        print("Давай настроим персонажа.\n")
+        
+        profile = choose_character()
+        save_profile(profile)
+        print(f"\n[Сохранено: {profile.name}, уровень доступа L{profile.access_level}]\n")
 
-    print("Wild ASkin v0.3 запущен.")
-    print("Команды: exit, /state, /senses (что я ощущаю), /pause, /resume, /poke (написать первой)\n")
+    # Создание агента с выбранным профилем
+    agent = ASkinAgent(profile=profile)
 
-    while True:
-        user_input = input("Вы: ")
-        cmd = user_input.strip().lower()
+    print(f"Wild ASkin v0.5 ({profile.name}, Уровень: L{profile.access_level}) запущен.")
+    print("Запуск TUI интерфейса...")
+    print("Команды в интерфейсе: /state, /exit, /pause, /resume, /senses, /poke")
 
-        if cmd in ("exit", "quit", "выход"):
-            print("ASkin: До связи.")
-            heart.stop()
-            break
-        if cmd == "/state":
-            print(f"   [{agent.status()}]")
-            continue
-        if cmd == "/senses":
-            print(f"   [{read_snapshot().describe()}]")
-            continue
-        if cmd == "/pause":
-            heart.paused.set()
-            print("   [пульс на паузе: датчики не читаются, сама писать не буду]")
-            continue
-        if cmd == "/resume":
-            heart.paused.clear()
-            print("   [пульс запущен]")
-            continue
-        if cmd == "/poke":
-            try:
-                text = agent.initiate(Event("test", "Проверка: ты решила написать первой."))
-            except Exception as e:
-                print(f"ASkin: [ошибка API] {e}")
-                continue
-            print(f"ASkin: {text}" if text else "ASkin: (промолчала)")
-            continue
-
-        try:
-            response = agent.respond(user_input)
-        except Exception as e:
-            print(f"ASkin: [ошибка API] {e}")
-            continue
-        print(f"ASkin: {response}")
-        print(f"   [{agent.status()}]")
+    # Запуск TUI (без Heartbeat - в TUI обновления через UI)
+    run_tui(agent, profile)
 
 
 if __name__ == "__main__":

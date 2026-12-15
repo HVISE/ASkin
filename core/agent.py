@@ -1,13 +1,16 @@
+"""Интеграция profile в агента с UserProfile."""
+
 import threading
 
 from config.settings import settings
+from core.profile import CharacterProfile
 from llm.mock import MockLLM
 from llm.openai_client import OpenAICompatibleLLM
 from memory.store import Memory
 from soul.appraisal import appraise
 from soul.persona import build_system_prompt
 from soul.state import EmotionalState
-from soul.user_model import UserModel
+from soul.user_model import UserProfile
 
 
 def make_brain():
@@ -24,13 +27,14 @@ def make_brain():
 
 
 class ASkinAgent:
-    def __init__(self, brain=None):
+    def __init__(self, brain=None, profile=None):
         self.brain = brain or make_brain()
         self.state = EmotionalState()
-        self.user = UserModel()
+        self.user = UserProfile()  # UserProfile вместо UserModel
         self.memory = Memory(limit=settings.HISTORY_LIMIT)
         self.memory.load()
         self.state.load()
+        self.profile = profile or CharacterProfile(name="Luxi", gender="female", pronouns={"subject": "она", "object": "её"}, access_level=0)  # дефолтный профиль
         # Замок: пока одна часть программы работает с памятью, другая ждёт
         self._lock = threading.Lock()
 
@@ -39,10 +43,10 @@ class ASkinAgent:
             # 1. Восприятие
             deltas, observed_mood = appraise(user_input)
             self.state.apply(deltas)
-            self.user.update(observed_mood)
+            self.user.update(user_input, observed_mood)
 
             # 2. Системный промпт под текущее состояние
-            self.memory.set_system(build_system_prompt(self.state, self.user))
+            self.memory.set_system(build_system_prompt(self.state, self.user, self.profile))
 
             # 3. Память и мозг
             self.memory.add("user", user_input)
@@ -62,7 +66,7 @@ class ASkinAgent:
     def initiate(self, event):
         """Агент пишет первым. Возвращает текст или None, если лучше промолчать."""
         with self._lock:
-            self.memory.set_system(build_system_prompt(self.state, self.user))
+            self.memory.set_system(build_system_prompt(self.state, self.user, self.profile))
             note = (
                 f"[событие] {event.description}\n"
                 "Напиши первым ОДНО короткое сообщение (1-2 предложения) в своём характере "
@@ -78,4 +82,5 @@ class ASkinAgent:
             return answer
 
     def status(self) -> str:
-        return f"{self.state.describe()} | собеседник: {self.user.describe()}"
+        access = f"L{self.profile.access_level}" if hasattr(self.profile, 'access_level') else "L0"
+        return f"{self.state.describe()} | {self.user.describe()} | Доступ: {access}"
